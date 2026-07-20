@@ -1,0 +1,4 @@
+interface:
+  display_name: "博主视频复刻器"
+  short_description: "蒸馏博主的思想、叙事、剪辑、声音、配乐与画面DNA并交接视频Agent"
+  default_prompt: "使用 $distill-video-creator 分析这个博主主页或爆款视频，生成有证据溯源、可直接交给视频Agent执行的创作交接包。"
