@@ -1,4 +1,4 @@
 interface:
   display_name: "博主视频复刻器"
-  short_description: "蒸馏博主的思想、叙事、剪辑、声音、配乐与画面DNA并交接视频Agent"
-  default_prompt: "使用 $distill-video-creator 分析这个博主主页或爆款视频，生成有证据溯源、可直接交给视频Agent执行的创作交接包。"
+  short_description: "用原生视频理解蒸馏博主的内容、剪辑、声音与视觉DNA"
+  default_prompt: "使用 $distill-video-creator 基于原视频分析这个博主主页或爆款，优先使用 Gemini 原生视频理解，生成有证据溯源、可直接交给视频Agent执行的创作交接包。"
