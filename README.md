@@ -93,6 +93,21 @@ python3 scripts/init_creator_project.py "博主名" --output ./work
 python3 scripts/media_probe.py ./video.mp4 --output ./probe.json
 ```
 
+使用 Gemini 3.5 Flash 原生视频输入做逐镜头、逐秒分析（不是抽帧）：
+
+```bash
+export GEMINI_API_KEY="你的密钥"
+export GEMINI_BASE_URL="你的 Gemini 兼容网关；使用官方接口时可省略"
+export GEMINI_MODEL="gemini-3.5-flash"
+
+python3 scripts/analyze_video_gemini.py ./video.mp4 \
+  --output ./creator-video-profile/references/videos/V01.json \
+  --source-id V01 \
+  --title "视频标题"
+```
+
+完整的纯观察拆解 Prompt 位于 `references/video-analysis-prompt.md`。密钥只从环境变量读取，不要写入仓库、命令参数或交付包。
+
 清洗 SRT 或 WebVTT 字幕：
 
 ```bash
@@ -150,8 +165,10 @@ FakeUp.skill/
 │   ├── creator-skill-template.md
 │   ├── fidelity-scorecard.md
 │   ├── rights-and-safety.md
-│   └── schemas.md
+│   ├── schemas.md
+│   └── video-analysis-prompt.md
 └── scripts/
+    ├── analyze_video_gemini.py
     ├── clean_subtitles.py
     ├── init_creator_project.py
     ├── media_probe.py

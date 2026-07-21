@@ -97,6 +97,25 @@ python3 scripts/init_creator_project.py <creator-name> --output <parent-dir>
 python3 scripts/media_probe.py <video-file> --output <probe.json>
 ```
 
+用户要求基于原视频深度分析、强调“原生视频理解”或明确拒绝抽帧时，必须优先使用 Gemini 原生视频输入，读取完整的 [video-analysis-prompt.md](references/video-analysis-prompt.md)，并运行：
+
+```bash
+python3 scripts/analyze_video_gemini.py <video-file> \
+  --output <references/videos/V01.json> \
+  --source-id V01 \
+  --title "视频标题"
+```
+
+脚本把 MP4 片段作为 Gemini `inlineData` 直接提交，不用抽帧代替视频。长视频默认按 120 秒原生片段分析；覆盖不足时自动回退为 60 秒或 30 秒，再校时、合并与验证。必须使用以下环境变量，不把密钥写入命令、日志、Skill、项目文件或 Git 历史：
+
+| 环境变量 | 要求 | 默认值 |
+|---|---|---|
+| `GEMINI_API_KEY` | 必填 | 无 |
+| `GEMINI_BASE_URL` | 自定义网关时设置 | `https://generativelanguage.googleapis.com` |
+| `GEMINI_MODEL` | 可覆盖 | `gemini-3.5-flash` |
+
+若用户明确要求原生视频分析，但环境中没有密钥、模型不支持视频，或网关拒绝 `inlineData`，停止并报告该缺口；不得悄悄降级成抽帧后宣称完成原生视频分析。只有用户允许降级时，才能使用在线播放、字幕或截图，并在 `observation_quality` 与 `quality_notes` 中明确标注。
+
 字幕清洗时保留时间码：
 
 ```bash
@@ -108,6 +127,8 @@ python3 scripts/clean_subtitles.py <input.srt-or-vtt> --json <segments.json> --t
 对每条核心样本执行两遍，禁止边看边直接写“怎么复刻”。
 
 #### 3A：证据遍——只描述发生了什么
+
+使用 Gemini 原生视频流程时，完整拆解约束与严格输出 schema 以 [video-analysis-prompt.md](references/video-analysis-prompt.md) 为准；该 Prompt 是证据层指令，不得掺入迁移层创作建议。
 
 1. 粗分镜：识别 cut、fade、whip、match cut、叠化、速度变化与音频转场。
 2. 细分秒：逐秒标注主体、动作、构图、镜头运动、字幕、声音、音乐和信息功能。
@@ -231,4 +252,4 @@ python3 scripts/validate_creator_package.py <creator-profile-dir>
 
 ## 方法来源
 
-心智蒸馏与三重验证方法借鉴 [Nuwa Skill](https://github.com/alchaincyf/nuwa-skill)（MIT）；逐镜头证据层基于用户提供的《视频对标拆解_prompt》重构。详细的跨样本分析法见 [analysis-framework.md](references/analysis-framework.md)。
+心智蒸馏与三重验证方法借鉴 [Nuwa Skill](https://github.com/alchaincyf/nuwa-skill)（MIT）；逐镜头证据层使用 [video-analysis-prompt.md](references/video-analysis-prompt.md)。详细的跨样本分析法见 [analysis-framework.md](references/analysis-framework.md)。
