@@ -7,6 +7,7 @@
 3. 单视频证据文件
 4. `creator-profile.json`
 5. `video-agent-handoff.json`
+6. 可选 `research/*-ai-visual-provenance.json`
 
 ## 1. 通用规则
 
@@ -412,3 +413,30 @@
 `negative_constraints` 的 `instruction` 写禁止事项；`quality_gates` 的 `validation` 写可判定的通过条件。允许 `parameters` 为 `{}`，不允许把未知参数编造成精确数字。
 
 当 `project_brief.topic` 为 `null` 时，`originality_transform.changed_variables` 表示未来实例化项目时必须改变的变量；当 topic 已填充时，它表示本项目已经落实改变的变量。两种情况均至少列 5 项。
+
+## 6. 可选 `research/*-ai-visual-provenance.json`
+
+仅当用户明确要求分析 AI/合成画面风格、时段或占比时创建。它是独立研究底稿，**不向单视频证据 JSON 添加新字段**。
+
+```json
+{
+  "audit_meta": {
+    "scope": "Evidence-only visual provenance audit",
+    "classification_boundary": "Likelihood from visible native-video evidence, not verified production metadata"
+  },
+  "videos": [
+    {
+      "source_id": "V01",
+      "source_duration_s": 0.0,
+      "method": "Gemini native MP4 input; contiguous adaptive segments",
+      "coverage": {"requested_segment_seconds": 120.0, "minimum_segment_seconds": 15.0, "returned_segment_count": 0, "classified_s": 0.0, "unclassified_s": 0.0, "classified_pct": 0.0},
+      "classification": {"likely_generative_s": 0.0, "likely_non_generative_s": 0.0, "uncertain_s": 0.0, "likely_generative_min_share_of_full_video": 0.0, "likely_generative_share_of_classified_time": 0.0},
+      "dominant_style_clusters_by_observed_seconds": [{"style": "", "seconds": 0.0}],
+      "intervals": [{"time_in_s": 0.0, "time_out_s": 0.0, "visual_source": "likely_generative|likely_non_generative|uncertain|unclassified", "confidence": 0.0, "observed_style": null, "evidence": ""}],
+      "uncertainties": []
+    }
+  ]
+}
+```
+
+要求：`intervals` 以秒连续、不重叠地覆盖原片；`unclassified_s` 必须保留在全片分母且排除出“已分类时长占比”；`likely_generative_min_share_of_full_video` 永远是下限/可能性描述，不能写成已验证制作来源。

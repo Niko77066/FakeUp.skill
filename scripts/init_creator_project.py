@@ -16,6 +16,7 @@ RESEARCH_FILES = [
     "04-voice-music.md",
     "05-visual-packaging.md",
     "06-performance-counterevidence.md",
+    "07-expression-quality.md",
 ]
 
 
