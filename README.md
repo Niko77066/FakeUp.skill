@@ -13,6 +13,8 @@ FakeUp.skill 不只总结“这个博主是什么风格”，而是建立一条�
 - 生成结构化 `creator-profile.json` 与 `video-agent-handoff.json`。
 - 生成可直接调用的博主专属子 Skill。
 - 用评分卡和校验脚本检查证据完整性、执行可行性和原创性。
+- 把口播的“人话”质量编译为事实、场景、推理与节奏的检查项，而不是把原稿当 few-shot 续写。
+- 用 Gemini 原生视频审计疑似 AI/合成画面，单列覆盖率、未分类时段和占比边界。
 
 ## 支持的输入
 
@@ -108,6 +110,17 @@ python3 scripts/analyze_video_gemini.py ./video.mp4 \
 
 完整的纯观察拆解 Prompt 位于 `references/video-analysis-prompt.md`。密钥只从环境变量读取，不要写入仓库、命令参数或交付包。
 
+审计疑似 AI/合成画面的风格、时段与下限占比（仍是原生视频，不是抽帧）：
+
+```bash
+python3 scripts/audit_ai_visual_provenance_gemini.py ./video.mp4 \
+  --output ./creator-video-profile/references/research/08-ai-visual-provenance.json \
+  --source-id V01 \
+  --title "视频标题"
+```
+
+输出是可见证据的可能性判断，不是已验证的制作来源；未分类时段不会被计入任一类。
+
 清洗 SRT 或 WebVTT 字幕：
 
 ```bash
@@ -133,7 +146,7 @@ Python 脚本只依赖标准库；`media_probe.py` 需要系统中可调用 `ffp
         ↓
 逐镜头证据 + 功能解释
         ↓
-六路蒸馏与跨样本验证
+六路蒸馏 + 口播质量 / 视觉来源专项审计
         ↓
 Creator Profile
         ↓
@@ -169,6 +182,7 @@ FakeUp.skill/
 │   └── video-analysis-prompt.md
 └── scripts/
     ├── analyze_video_gemini.py
+    ├── audit_ai_visual_provenance_gemini.py
     ├── clean_subtitles.py
     ├── init_creator_project.py
     ├── media_probe.py

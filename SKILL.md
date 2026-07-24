@@ -39,7 +39,7 @@ description: |
 ├── FIDELITY.md                      # 保真与原创性评分卡
 └── references/
     ├── source-register.json         # 样本、角色、指标、访问状态
-    ├── research/                    # 六路调研底稿
+    ├── research/                    # 六路调研底稿与按需专项审计
     ├── videos/                      # 每条视频的逐镜头拆解JSON
     └── sources/                     # 已获许可保存的原视频、字幕和截图
 ```
@@ -106,7 +106,7 @@ python3 scripts/analyze_video_gemini.py <video-file> \
   --title "视频标题"
 ```
 
-脚本把 MP4 片段作为 Gemini `inlineData` 直接提交，不用抽帧代替视频。长视频默认按 120 秒原生片段分析；覆盖不足时自动回退为 60 秒或 30 秒，再校时、合并与验证。必须使用以下环境变量，不把密钥写入命令、日志、Skill、项目文件或 Git 历史：
+脚本把 MP4 片段作为 Gemini `inlineData` 直接提交，不用抽帧代替视频。长视频默认按 120 秒原生片段分析；覆盖不足时自动回退为 60 秒、30 秒或 15 秒，再校时、合并与验证。必须使用以下环境变量，不把密钥写入命令、日志、Skill、项目文件或 Git 历史：
 
 | 环境变量 | 要求 | 默认值 |
 |---|---|---|
@@ -115,6 +115,21 @@ python3 scripts/analyze_video_gemini.py <video-file> \
 | `GEMINI_MODEL` | 可覆盖 | `gemini-3.5-flash` |
 
 若用户明确要求原生视频分析，但环境中没有密钥、模型不支持视频，或网关拒绝 `inlineData`，停止并报告该缺口；不得悄悄降级成抽帧后宣称完成原生视频分析。只有用户允许降级时，才能使用在线播放、字幕或截图，并在 `observation_quality` 与 `quality_notes` 中明确标注。
+
+若用户要求判断、统计或复盘 AI/合成画面的风格与占比，先完成上述逐视频证据遍，再运行原生视频专项审计：
+
+```bash
+python3 scripts/audit_ai_visual_provenance_gemini.py <video-file> \
+  --output <references/research/08-ai-visual-provenance.json> \
+  --source-id V01 --title "视频标题"
+```
+
+专项审计的边界：
+
+- 仍以完整 MP4 的连续原生片段提交 Gemini，不用抽帧替代；默认从 120 秒自适应缩短到 15 秒，记录请求片段、返回片段和未覆盖时间。
+- 只允许 `likely_generative`、`likely_non_generative`、`uncertain` 三种画面来源判读；模型没有覆盖到的时间单独写 `unclassified`，不得暗中计入任一类。
+- 只报告“全片下限占比”和“已分类时长占比”，并明确这只是可见证据的可能性判断，**不是**制作来源事实。字幕、低清、调色、动画或 CG 风格本身都不能作为 AI 证据。
+- `observed_style` 只写客观可见的媒介、构图、色彩、运动和文字来源线索；不输出复刻指令、生成提示词或可复用原素材。
 
 字幕清洗时保留时间码：
 
@@ -148,7 +163,7 @@ python3 scripts/clean_subtitles.py <input.srt-or-vtt> --json <segments.json> --t
 
 逐视频结果写入 `references/videos/<source_id>.json`，不得增加 schema 之外的键。
 
-### Phase 4：六路蒸馏与交叉验证
+### Phase 4：六路蒸馏、专项审计与交叉验证
 
 把证据分成六条研究轨：
 
@@ -160,6 +175,25 @@ python3 scripts/clean_subtitles.py <input.srt-or-vtt> --json <segments.json> --t
 | 4 声音与音乐 | 音色描述、语速、重音、停顿、混音、BGM、音效 | `04-voice-music.md` |
 | 5 画面与包装 | 摄影、灯光、调色、场景、服化道、标题、封面 | `05-visual-packaging.md` |
 | 6 表现与反证 | 爆款相对基线的差异、低表现反例、时间演化、争议 | `06-performance-counterevidence.md` |
+
+按需增加以下专项；它们不替代六路底稿：
+
+| 专项 | 触发条件 | 研究底稿 |
+|---|---|---|
+| 人话表达质量 OS | 用户要把口播作为生产重点、提供可授权的文字基准，或担心“AI 味” | `07-expression-quality.md` |
+| AI/合成视觉来源审计 | 用户要求 AI 画面风格、出现时段或占比 | `08-ai-visual-provenance.json` |
+
+`07-expression-quality.md` 不是“把样稿塞进 few-shot 库”。将可见表达提炼为 `F(事实骨架, 受众处境, 场景选择, 推理动作, 节奏, 编辑约束)`：先核事实和受众代价，再选择能看见的具体场景，随后给出可回溯的机制判断。记录句长变化、具体名词/动作/成本、论证推进、幽默触发和自我修正等**抽象特征**，并为每条规则留下时间码证据。
+
+除非权利人明确授予保存和再利用文字的权限，不得把完整原稿、连续台词或可识别段落保存为 few-shot、长期记忆或生产提示词。即使有授权，也优先保存结构化摘要、规则和短小必要引文，生成时不得复用独特表述、段落顺序或笑点落点。
+
+“人话”质检不靠机械禁词，而是逐段检查：
+
+1. 关键判断前是否有具体可感的对象、动作、代价或证据；
+2. 推理是否真的向前推进，而非连续套用同一种反问、转折或结论句型；
+3. 比喻、幽默和口语是否来自当下题材与事实，而非通用梗；
+4. 长短句是否服务于信息与情绪，而非全篇同一节拍；
+5. 是否已通过原创性检查，避免回到源稿的连续措辞、独特比喻或论证架构。
 
 环境支持独立 Agent 时可并行六轨，但每轨必须落盘；不支持时串行执行。任何轨道失败都不得阻塞其他轨道。
 
@@ -184,6 +218,7 @@ python3 scripts/clean_subtitles.py <input.srt-or-vtt> --json <segments.json> --t
 - `voice_direction`：非身份化音色、语速、重音、停顿、情绪和混音规格；
 - `music_direction`：音乐功能、类型、BPM/能量曲线、入退点、ducking 和可授权检索词；
 - `visual_direction`：构图、景别、运动、灯光、色彩、材质、图形系统；
+- `quality_gates`：至少包含“事实—场景—机制”口播检查；如做了 AI 视觉审计，还须包含来源/许可表与不把疑似占比当目标配额的检查；
 - `negative_constraints`：该博主明确不用或会破坏辨识度的做法；
 - `provenance_map`：每个规则对应的 `source_id + time_range`；
 - `originality_transform`：至少 5 个必须改变的表达变量，防止逐字逐镜复制。
@@ -200,6 +235,7 @@ python3 scripts/clean_subtitles.py <input.srt-or-vtt> --json <segments.json> --t
 3. 每次创作都执行：选题过滤 → 一句话承诺 → 节奏蓝图 → 镜头/声音规格 → 原创性检查。
 4. 遇到低置信度规则时明确标注假设，不把推断写成事实。
 5. 生成内容时只使用抽象规律；引用原话、原音乐或原画面必须单独核查许可。
+6. 口播生成按 `F(事实骨架, 受众处境, 场景选择, 推理动作, 节奏, 编辑约束)` 先写后校；不得把原稿当 few-shot 续写器。
 
 ### Phase 7：验证、评分与交付
 
@@ -214,6 +250,8 @@ python3 scripts/validate_creator_package.py <creator-profile-dir>
 1. **已知样本回放**：仅用画像预测 3 条已分析视频的选择，检查方向是否一致。
 2. **新主题前向测试**：给一个博主没做过的题，检查能否生成相似但原创的方案。
 3. **盲辨测试**：隐藏博主名字，检查内容/剪辑/声音/画面 DNA 是否有辨识度，同时没有复刻具体作品。
+
+如果交付包含 `08-ai-visual-provenance.json`，验证器还必须检查：每条视频的分类时长、未分类时长和源视频时长能够核对；全片下限占比与已分类时长占比分开标示；不把 `likely_generative` 写成已验证的制作事实。
 
 若有独立 Agent，答题与评分必须分离；不得用生成者自评自证。总分低于 75 时修订一次；仍低于 75 则交付当前最佳版本，并在 `FIDELITY.md` 标注薄弱维度。
 
@@ -247,6 +285,8 @@ python3 scripts/validate_creator_package.py <creator-profile-dir>
 - 不用“高级感、电影感、网感”代替可测规格。
 - 不声称知道未公开的 CTR、AVD、设备、插件或制作意图。
 - 不逐字改写原脚本，不复排原分镜，不使用原音乐录音或克隆未授权声纹。
+- 不把可授权的参考文案误当成可无限复用的 few-shot；表达质量学习的是事实、场景、推理和节奏的约束，不是续写原作者。
+- 不把“疑似 AI/合成画面”写成已验证来源，或把其出现比例变成强制仿制配额。
 - 不把可访问性失败当成授权绕过的理由。
 - 不给视频 Agent 一堆形容词；要给时间、比例、触发条件、范围与负面约束。
 

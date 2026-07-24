@@ -5,7 +5,7 @@ import argparse
 import json
 import re
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Set
+from typing import Any, Dict, Iterable, List, Optional, Set
 
 
 REQUIRED_FILES = [
@@ -50,6 +50,8 @@ HANDOFF_KEYS = {
     "quality_gates",
     "open_questions",
 }
+
+VISUAL_SOURCE_LABELS = {"likely_generative", "likely_non_generative", "uncertain", "unclassified"}
 
 
 def load_json(path: Path, errors: List[str]) -> Dict[str, Any]:
@@ -96,6 +98,55 @@ def rule_confidence_cap(rule: Dict[str, Any], source_count: int) -> float:
     return 0.70
 
 
+def numeric(value: Any) -> Optional[float]:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def validate_visual_provenance_audits(project: Path, source_ids: Set[str], errors: List[str], warnings: List[str]) -> None:
+    """Validate optional visual-provenance research without upgrading likelihood to fact."""
+    for path in sorted((project / "references/research").glob("*-ai-visual-provenance.json")):
+        audit = load_json(path, errors)
+        videos = audit.get("videos")
+        if not isinstance(videos, list) or not videos:
+            errors.append(f"{path.name}: videos must be a non-empty list")
+            continue
+        seen: Set[str] = set()
+        for index, video in enumerate(videos):
+            prefix = f"{path.name}: videos[{index}]"
+            if not isinstance(video, dict):
+                errors.append(f"{prefix} must be an object")
+                continue
+            source_id = video.get("source_id")
+            if source_id not in source_ids: errors.append(f"{prefix} has unknown source_id {source_id!r}")
+            if source_id in seen: errors.append(f"{path.name}: duplicate source_id {source_id}")
+            seen.add(source_id)
+            duration = numeric(video.get("source_duration_s")); coverage = video.get("coverage") or {}; classification = video.get("classification") or {}
+            classified, unclassified = numeric(coverage.get("classified_s")), numeric(coverage.get("unclassified_s"))
+            if duration is None or duration <= 0 or classified is None or unclassified is None:
+                errors.append(f"{prefix}: duration and coverage durations must be numeric")
+                continue
+            tolerance = max(.25, duration * .01)
+            if abs(classified + unclassified - duration) > tolerance: errors.append(f"{prefix}: classified_s + unclassified_s must approximately equal source_duration_s")
+            components = [numeric(classification.get(k)) for k in ("likely_generative_s", "likely_non_generative_s", "uncertain_s")]
+            if any(v is None or v < 0 for v in components): errors.append(f"{prefix}: classification components must be non-negative")
+            elif abs(sum(components) - classified) > tolerance: errors.append(f"{prefix}: classification components must approximately equal classified_s")
+            rows = video.get("intervals")
+            if not isinstance(rows, list) or not rows:
+                errors.append(f"{prefix}.intervals must be a non-empty list")
+                continue
+            cursor = 0.0
+            for row_index, row in enumerate(rows):
+                if not isinstance(row, dict): errors.append(f"{prefix}.intervals[{row_index}] must be an object"); continue
+                left, right = numeric(row.get("time_in_s")), numeric(row.get("time_out_s"))
+                if row.get("visual_source") not in VISUAL_SOURCE_LABELS: errors.append(f"{prefix}.intervals[{row_index}] has invalid visual_source")
+                if left is None or right is None or right <= left: errors.append(f"{prefix}.intervals[{row_index}] needs increasing timestamps"); continue
+                if abs(left - cursor) > .25: errors.append(f"{prefix}.intervals[{row_index}] does not continuously follow prior interval")
+                cursor = right
+            if abs(cursor - duration) > tolerance: errors.append(f"{prefix}.intervals must cover source duration")
+        if not any(x in json.dumps(audit, ensure_ascii=False).lower() for x in ("likelihood", "possible", "可能", "概率")):
+            warnings.append(f"{path.name}: audit should say visual provenance is a likelihood, not verified fact")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
@@ -137,6 +188,8 @@ def main() -> int:
         if source.get("access_status") == "complete":
             if not analysis_file or not (project / analysis_file).is_file():
                 errors.append(f"{source_id}: complete source is missing analysis_file")
+
+    validate_visual_provenance_audits(project, source_ids, errors, warnings)
 
     missing_profile = PROFILE_KEYS - set(profile)
     extra_profile = set(profile) - PROFILE_KEYS
