@@ -137,6 +137,10 @@ python3 scripts/audit_ai_visual_provenance_gemini.py <video-file> \
 python3 scripts/clean_subtitles.py <input.srt-or-vtt> --json <segments.json> --text <transcript.txt>
 ```
 
+拿到转写或字幕文本后，**先做语料保真度检查再进入表达层分析**。表层行文只能从携带表层信号的语料里学：标点密度 <5 处/百汉字 = 无标点转写，句读节奏、长短句配比、段落结构全部学不到；专名被转成同音错字时，跨域并置的笑点载体等于被删掉。检查项与阈值见 [prose-style-measurement.md](references/prose-style-measurement.md) §1①。
+
+结论写进 `source-register.json` 的 `surface_usable`。**表层不可用的语料只能供轨道 1/3/6 的叙事骨架使用，不得用于轨道 2 的语言指纹。** 不要用一份无标点 ASR 去学口播节奏然后宣称完成了表达层分析。
+
 ### Phase 3：逐视频双阶段拆解
 
 对每条核心样本执行两遍，禁止边看边直接写“怎么复刻”。
@@ -187,7 +191,18 @@ python3 scripts/clean_subtitles.py <input.srt-or-vtt> --json <segments.json> --t
 
 除非权利人明确授予保存和再利用文字的权限，不得把完整原稿、连续台词或可识别段落保存为 few-shot、长期记忆或生产提示词。即使有授权，也优先保存结构化摘要、规则和短小必要引文，生成时不得复用独特表述、段落顺序或笑点落点。
 
-“人话”质检不靠机械禁词，而是逐段检查：
+表达层同时要有**量化测量层**。只做逐段定性检查的实测水位是：同题材、同事实、同样按"事实—场景—机制"自查的稿子，对标相似度 52/100，仅比一份完全不同体裁的说明文高 7.5 分。定性检查回答"这段的判断前面有没有具体对象"，量化测量回答"比喻密度还差多少、还要补几处"——两层缺一不可，顺序是**先定性过，再量化补**。
+
+有可授权的对标文本时运行：
+
+```bash
+python3 scripts/measure_prose_similarity.py \
+  --benchmark <对标原文.txt> --corpus-dir <同作者语料目录/> --budget <候选稿.md>
+```
+
+它输出每个特征的"目标计数 / 当前计数 / 需增删"，把改稿变成确定动作集；并自动标出**靶子篇越界于语料区间**的特征——单篇定的预算表容易过拟合，实测过靶子篇的比喻密度是同作者语料上限 2.7 倍的情况。完整方法（五步工作流、三道锁、三个决定"AI 味"的分布维度、禁词表能不能当硬门、与通用去 AI 味指南的三处冲突裁决）见 [prose-style-measurement.md](references/prose-style-measurement.md)。
+
+逐段定性检查同样必做，且不靠机械禁词：
 
 1. 关键判断前是否有具体可感的对象、动作、代价或证据；
 2. 推理是否真的向前推进，而非连续套用同一种反问、转折或结论句型；
@@ -288,8 +303,12 @@ python3 scripts/validate_creator_package.py <creator-profile-dir>
 - 不把可授权的参考文案误当成可无限复用的 few-shot；表达质量学习的是事实、场景、推理和节奏的约束，不是续写原作者。
 - 不把“疑似 AI/合成画面”写成已验证来源，或把其出现比例变成强制仿制配额。
 - 不把可访问性失败当成授权绕过的理由。
+- 不用无标点转写语料去学句读节奏，然后宣称完成了表达层分析；语料保真度不合格就只做叙事骨架。
+- 不把文风相似度分数当成可交付信号。机器分只测分布相似，必须与借句归零和独立盲辨合用；写手不得给自己打风格分。
 - 不给视频 Agent 一堆形容词；要给时间、比例、触发条件、范围与负面约束。
 
 ## 方法来源
 
 心智蒸馏与三重验证方法借鉴 [Nuwa Skill](https://github.com/alchaincyf/nuwa-skill)（MIT）；逐镜头证据层使用 [video-analysis-prompt.md](references/video-analysis-prompt.md)。详细的跨样本分析法见 [analysis-framework.md](references/analysis-framework.md)。
+
+文风相似度的量化测量、预算差迭代与反 Goodhart 三道锁见 [prose-style-measurement.md](references/prose-style-measurement.md)；其中 AI 味词表源自 [Wikipedia:Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)（WikiProject AI Cleanup），中译参考 [Humanizer-zh](https://github.com/op7418/Humanizer-zh)；可数化风格规格的写法参考 [zanai-writing-skill](https://github.com/FrichXi/zanai-writing-skill)。
