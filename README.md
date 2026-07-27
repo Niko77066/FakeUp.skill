@@ -129,13 +129,24 @@ python3 scripts/clean_subtitles.py ./subtitle.srt \
   --text ./transcript.txt
 ```
 
+测量文风相似度（有可授权对标文本时）：
+
+```bash
+python3 scripts/measure_prose_similarity.py \
+  --benchmark ./benchmark-article.txt \
+  --corpus-dir ./same-author-corpus/ \
+  --budget ./candidate-script.md
+```
+
+把"写得像不像"变成可计算读数与确定动作集：输出每个特征的目标计数、当前计数与需增删几处，标出靶子篇越界于语料区间的项（防单篇过拟合），并做 ≥5 字借句检查（非零时退出码为 1，可直接接 CI）。方法见 `references/prose-style-measurement.md`。
+
 验证最终交付包：
 
 ```bash
 python3 scripts/validate_creator_package.py ./creator-video-profile
 ```
 
-Python 脚本只依赖标准库；`media_probe.py` 需要系统中可调用 `ffprobe`。
+Python 脚本只依赖标准库；`media_probe.py` 需要系统中可调用 `ffprobe`；`measure_prose_similarity.py` 可选装 `jieba` 以启用专名与词汇多样性指标（未安装时自动跳过并在 stderr 标注）。
 
 ## 工作原理
 
@@ -177,6 +188,7 @@ FakeUp.skill/
 │   ├── analysis-framework.md
 │   ├── creator-skill-template.md
 │   ├── fidelity-scorecard.md
+│   ├── prose-style-measurement.md
 │   ├── rights-and-safety.md
 │   ├── schemas.md
 │   └── video-analysis-prompt.md
@@ -185,6 +197,7 @@ FakeUp.skill/
     ├── audit_ai_visual_provenance_gemini.py
     ├── clean_subtitles.py
     ├── init_creator_project.py
+    ├── measure_prose_similarity.py
     ├── media_probe.py
     └── validate_creator_package.py
 ```
@@ -192,3 +205,5 @@ FakeUp.skill/
 ## 方法来源
 
 心智蒸馏、三重验证和规则生成思路借鉴 [Nuwa Skill](https://github.com/alchaincyf/nuwa-skill)。视频证据拆解框架结合了逐镜头观察、时间线分析、内容结构、声音、音乐、画面和表现归因。
+
+文风相似度的量化测量、预算差迭代与反 Goodhart 三道锁见 `references/prose-style-measurement.md`；其中 AI 味词表源自 [Wikipedia:Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)（WikiProject AI Cleanup 维护），中译参考 [Humanizer-zh](https://github.com/op7418/Humanizer-zh)；可数化风格规格的写法参考 [zanai-writing-skill](https://github.com/FrichXi/zanai-writing-skill)。
